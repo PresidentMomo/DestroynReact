@@ -1,0 +1,22 @@
+{
+    "type": "minecraft:crafting_shaped",
+    "pattern": [
+      "BDB",
+      "BFB",
+      "BDB"
+    ],
+    "key": {
+      "B": {
+        "tag": "forge:plates/brass"
+      },
+      "D": {
+        "item": "destroy:nanodiamonds"
+      },
+      "F": {
+        "item": "destroy:mesh"
+      }
+    },
+    "result": {
+      "item": "destroy:extrusion_die"
+    }
+  }

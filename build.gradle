@@ -1,0 +1,290 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net' }
+        mavenCentral()
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public' } // Mixins
+        maven { url = 'https://maven.parchmentmc.org' } // Parchment
+        maven { url = 'https://api.modrinth.com/maven' } // Modrinth
+    }
+    dependencies {
+        classpath "net.minecraftforge.gradle:ForgeGradle:${forgegradle_version}" // Forge
+        classpath "org.spongepowered:mixingradle:${mixingradle_version}" // Mixins
+        classpath "org.parchmentmc:librarian:${librarian_version}" // Parchment
+    }
+}
+
+plugins {
+    id 'com.matthewprenger.cursegradle' version "${cursegradle_version}"
+}
+apply plugin: 'net.minecraftforge.gradle'
+apply plugin: 'org.parchmentmc.librarian.forgegradle'
+apply plugin: 'maven-publish'
+apply plugin: 'eclipse'
+apply plugin: 'idea'
+apply plugin: 'org.spongepowered.mixin'
+
+jarJar.enable()
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    exclude '.cache/'
+}
+
+mixin {
+    add sourceSets.main, "destroy.refmap.json"
+}
+
+// Workaround for SpongePowered/MixinGradle#38, copied from Create source code
+afterEvaluate {
+    tasks.configureReobfTaskForReobfJar.mustRunAfter(tasks.compileJava)
+    tasks.configureReobfTaskForReobfJarJar.mustRunAfter(tasks.compileJava)
+}
+
+// Mod Detailss
+version = "${mod_version}"
+group = 'com.petrolpark.destroy'
+archivesBaseName = "destroy-${minecraft_version}"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17) //Set Java version
+    }
+}
+
+println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+minecraft {
+    mappings channel: 'parchment', version: "${parchment_version}-${minecraft_version}"
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg') // Currently, this location cannot be changed from the default.
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            arg '-mixin.config=destroy.mixins.json'
+            //jvmArgs += ['-XX:+AllowEnhancedClassRedefinition']
+            property 'forge.logging.console.level', 'info'
+            mods {
+                destroy {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        server {
+            workingDirectory project.file('run/server')
+            arg '-mixin.config=destroy.mixins.json'
+            jvmArgs += ['-XX:+AllowEnhancedClassRedefinition']
+            property 'forge.logging.console.level', 'info'
+            mods {
+                destroy {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        data {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES,REGISTRYDUMP'
+            //property 'forge.logging.console.level', 'debug'
+            args '--mod', 'destroy', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources')
+            mods {
+                destroy {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+repositories {
+    maven { // JEI and Embeddium
+        name = "Jared's maven"
+        url = "https://maven.blamejared.com/"
+    }
+    maven { // JEI mirror
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+    }
+    maven {
+        name = 'createmod maven'
+        url = "https://maven.createmod.net"
+    }
+    maven { // Create, Flywheel and Registrate
+        name = 'tterag maven'
+        url = 'https://www.cursemaven.com'
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        forRepositories(fg.repository)
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
+
+    /*flatDir {
+        dirs "../petrolpark_local_maven/petrolpark/petrolpark-${minecraft_version}/${petrolpark_library_version}"
+    }*/
+
+    maven {
+        name = "local petrolpark"
+        url = uri("../petrolpark_local_maven")
+    }
+
+    maven {
+        // Curios
+        url = "https://maven.theillusivec4.top/"
+    }
+    maven { // Curse Maven - Farmer's Delight and C:TFMG
+        url = "https://cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+    maven { // CBC library library
+        url "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1"
+    }
+    maven { // CBC
+        url "https://maven.realrobotix.me/master"
+    }
+    maven { // Blueprint
+        url = "https://maven.teamabnormals.com"
+    }
+
+    maven { // MixinSquared
+        url = "https://maven.bawnorton.com/releases"
+    }
+}
+
+configurations {
+	// Create the library configuration, where our non-mod libraries will be added to
+	library
+	// Any dependency in the library configuration will also be added to the implementation configuration
+	implementation.extendsFrom library
+}
+
+// Configure all runs with the following
+minecraft.runs.all {
+    property("mixin.env.remapRefMap", "true")
+    property("mixin.env.refMapRemappingFile", "${projectDir}/build/createSrgToMcp/output.srg")
+
+	// Set the minecraft_classpath token to the paths of all jars in the library configuration
+	// This is added with the actual Minecraft classpath to get the real classpath information later on
+	lazyToken('minecraft_classpath') {
+		configurations.library.copyRecursive().resolve().collect { it.absolutePath }.join(File.pathSeparator)
+	}
+}
+
+dependencies {
+
+    // HARD DEPENDENCIES
+
+    // Minecraft
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    
+    // Create
+    implementation fg.deobf("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+
+    implementation fg.deobf("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}")
+
+    // Flywheel
+    //implementation fg.deobf("com.jozufozu.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}")
+    implementation fg.deobf("dev.engine-room.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}")
+
+    // Registrate
+    implementation fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}")
+
+    // Petrolpark Library (temporary)
+    compileOnly fg.deobf("maven.modrinth:petrolpark:1.20.1-1.4.9")
+
+    // JGraphT
+    //jarJar(implementation("org.jgrapht:jgrapht-core:[${jgrapht_version}]"))
+
+    // CDK
+    //implementation "org.openscience.cdk:cdk-bundle:2.9"
+
+    // OPTIONAL DEPENDENCIES
+
+    // JEI
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+
+    // Farmer's Delight
+    compileOnly fg.deobf("curse.maven:farmers-delight-398521:${farmersdelight_version}")
+
+    // Curios
+    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}+${minecraft_version}:api")
+    runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}+${minecraft_version}")
+
+    // CBC
+    compileOnly fg.deobf("com.rbasamoyai:ritchiesprojectilelib:${rpl_version}")
+    compileOnly fg.deobf("com.rbasamoyai:createbigcannons:${cbc_version}")
+
+    // Embeddium
+    compileOnly fg.deobf("maven.modrinth:embeddium:${embeddium_version}+mc${minecraft_version}")
+
+    // ANNOTATION PROCESSORS
+
+    // MixinSquared's annotationProcessor MUST be registered BEFORE Mixin's one.
+    compileOnly(annotationProcessor("com.github.bawnorton.mixinsquared:mixinsquared-common:${mixin_squared_version}"))
+    implementation(jarJar("com.github.bawnorton.mixinsquared:mixinsquared-forge:${mixin_squared_version}")) {jarJar.ranged(it, "[${mixin_squared_version},)")}
+    annotationProcessor "org.spongepowered:mixin:${mixin_version}:processor"
+
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixin_extras_version}"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${mixin_extras_version}")) {jarJar.ranged(it, "[${mixin_extras_version},)")}
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"     : "destroy",
+                "Specification-Vendor"    : "petrolpark",
+                "Specification-Version"   : "1", // We are version 1 of ourselves
+                "Implementation-Title"    : project.name,
+                "Implementation-Version"  : project.jar.archiveVersion,
+                "Implementation-Vendor"   : "petrolpark",
+                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                "MixinConfigs"            : 'destroy.mixins.json'
+        ])
+    }
+}
+
+// Example configuration to allow publishing using the maven-publish plugin
+// This is the preferred method to reobfuscate your jar file
+jar.finalizedBy('reobfJar')
+// However if you are in a multi-project build, dev time needs unobfed jar files, so you can delay the obfuscation until publishing by doing
+// publish.dependsOn('reobfJar')
+
+java {
+    withSourcesJar()
+    // withJavadocJar() // Too many errors with the JavaDocs; prevents publishing
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = archivesBaseName
+            
+            from components.java
+            fg.component(it)
+        }
+    }
+    repositories {
+        maven {  
+            url "file://${project.projectDir}/../petrolpark_local_maven"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+tasks.withType(Copy) {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}

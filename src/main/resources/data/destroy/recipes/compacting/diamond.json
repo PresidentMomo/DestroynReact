@@ -1,0 +1,29 @@
+{
+    "type": "create:compacting",
+    "ingredients": [
+      {
+        "item": "destroy:nanodiamonds"
+      },
+      {
+        "item": "destroy:nanodiamonds"
+      },
+      {
+        "item": "destroy:nanodiamonds"
+      },
+      {
+        "item": "destroy:nanodiamonds"
+      },
+      {
+        "item": "destroy:nanodiamonds"
+      },
+      {
+        "tag": "forge:raw_materials/borax"
+      }
+    ],
+    "results": [
+      {
+        "item": "minecraft:diamond"
+      }
+    ],
+    "heatRequirement": "superheated"
+  }

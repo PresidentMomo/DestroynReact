@@ -1,0 +1,19 @@
+{
+    "variants": {
+        "facing=north": {
+            "model": "destroy:block/periodic_table/aluminium"
+        },
+        "facing=east": {
+            "model": "destroy:block/periodic_table/aluminium",
+            "y": 90
+        },
+        "facing=south": {
+            "model": "destroy:block/periodic_table/aluminium",
+            "y": 180
+        },
+        "facing=west": {
+            "model": "destroy:block/periodic_table/aluminium",
+            "y": 270
+        }
+    }
+}

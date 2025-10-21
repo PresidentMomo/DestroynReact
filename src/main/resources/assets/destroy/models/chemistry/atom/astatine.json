@@ -1,0 +1,22 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"textures": {
+		"0": "destroy:chemistry/elements",
+		"particle": "destroy:chemistry/elements"
+	},
+	"elements": [
+		{
+			"from": [-2.8, -2.8, -2.8],
+			"to": [2.8, 2.8, 2.8],
+			"faces": {
+				"north": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"},
+				"east": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"},
+				"south": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"},
+				"west": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"},
+				"up": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"},
+				"down": {"uv": [8, 3, 8.5, 3.5], "texture": "#0"}
+			}
+		}
+	]
+}
