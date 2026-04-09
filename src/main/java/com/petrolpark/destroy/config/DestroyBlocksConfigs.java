@@ -55,10 +55,7 @@ public class DestroyBlocksConfigs extends DestroyConfigBase {
     public final ConfigFloat blazeBurnerHeatingPower = f(15000000f, -Float.MAX_VALUE, Float.MAX_VALUE, "blazeBurnerHeatingPower", "The power supplied by kindled Blaze Burners to Vats and Basins");
     public final ConfigFloat blazeBurnerSuperHeatingPower = f(50000000f, -Float.MAX_VALUE, Float.MAX_VALUE, "blazeBurnerSuperHeatingPower", "The power supplied by superheating Blaze Burners to Vats and Basins");
     public final ConfigFloat coolerHeatingPower = f(-30000000f, -Float.MAX_VALUE, Float.MAX_VALUE, "coolerHeatingPower", "The power supplied by cooling Refrigerstraytors to Vats and Basins");
-    public final ConfigInt maxReactionsPerTick = i(3, 1, 20, "maxReactionsPerTick", "[1-20]", "Maximum number of reactions processed per tick to balance performance and simulation accuracy.", "Lower values reduce lag but may delay equilibrium.");
-    public final ConfigBool processFastestReactionsFirst = b(true, "processFastestReactionsFirst", "When true, processes fastest reactions first. When false, processes slowest first.");
-    public final ConfigInt priorityGroups = i(3, 1, 5, "priorityGroups", "[1-5]", "Number of priority groups for reaction processing. Higher values favor faster reactions more.", "Lower values provide more balanced processing across all reactions.");
-    public final ConfigBool useLegacyReactionAlgorithm = b(false, "useLegacyReactionAlgorithm", "When true, uses the original reaction algorithm. When false, uses the new priority-based system.");
+    public final ConfigFloat reactionTimeScale = f(5f, 0f, Float.MAX_VALUE, "reactionTimeScale", "Global multiplier for chemical reaction speed");
 
     @Override
     public String getName() {

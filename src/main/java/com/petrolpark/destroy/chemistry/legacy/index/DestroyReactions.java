@@ -367,9 +367,10 @@ public class DestroyReactions {
         .addReactant(DestroyMolecules.BENZENE)
         .addReactant(DestroyMolecules.PROPENE)
         .addReactant(DestroyMolecules.OXYGEN)
-        .addSimpleItemCatalyst(DestroyItems.ACETONE_PEROXIDE, 3f)
-        .addCatalyst(DestroyMolecules.IRON_III, 1)
-        .addCatalyst(DestroyMolecules.CHLORIDE, 1)
+        .addSimpleItemCatalyst(DestroyItems.ZEOLITE, 3f)
+        //.addSimpleItemCatalyst(DestroyItems.ACETONE_PEROXIDE, 3f)
+        //.addCatalyst(DestroyMolecules.IRON_III, 1)
+        //.addCatalyst(DestroyMolecules.CHLORIDE, 1)
         .addProduct(DestroyMolecules.PHENOL)
         .addProduct(DestroyMolecules.ACETONE)
         .build(),

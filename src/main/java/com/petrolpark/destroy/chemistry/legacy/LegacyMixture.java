@@ -126,31 +126,20 @@ public class LegacyMixture extends ReadOnlyMixture {
             return mixture;
         };
 
-        mixture.translationKey = compound.getString("TranslationKey");
+        mixture.translationKey = compound.getString("TranslationKey"); // Set to "" if the key is not present
 
         if (compound.contains("Temperature")) mixture.temperature = compound.getFloat("Temperature");
 
         ListTag contents = compound.getList("Contents", Tag.TAG_COMPOUND);
         contents.forEach(tag -> {
             CompoundTag moleculeTag = (CompoundTag) tag;
-            String moleculeName = moleculeTag.getString("Molecule");
-            LegacySpecies molecule = LegacySpecies.getMolecule(moleculeName);
-            
-            if (molecule == null) {
-
-                if (!warnedMolecules.contains(moleculeName)) {
-                    warnedMolecules.add(moleculeName);
-                    Destroy.LOGGER.warn("Unknown molecule in mixture: {}", moleculeName);
-                }
-                return;
-            }
-            
+            LegacySpecies molecule = LegacySpecies.getMolecule(moleculeTag.getString("Molecule"));
             mixture.internalAddMolecule(molecule, moleculeTag.getFloat("Concentration"), false);
-            if (moleculeTag.contains("Gaseous", Tag.TAG_FLOAT)) {
+            if (moleculeTag.contains("Gaseous",Tag.TAG_FLOAT)) {
                 float state = moleculeTag.getFloat("Gaseous");
                 mixture.states.put(molecule, state);
                 if (state != 0f && state != 1f) mixture.boiling = true;
-            } else {
+            } else { // If we're not told the state, guess it
                 mixture.states.put(molecule, molecule.getBoilingPoint() < mixture.temperature ? 1f : 0f);
             };
         });
@@ -176,8 +165,6 @@ public class LegacyMixture extends ReadOnlyMixture {
 
         return mixture;
     };
-
-    private static final Set<String> warnedMolecules = new HashSet<>();
 
     @Override
     public CompoundTag writeNBT() {
@@ -223,8 +210,6 @@ public class LegacyMixture extends ReadOnlyMixture {
         if (getConcentrationOf(molecule) > 0f) states.put(molecule, state);
     };
 
-    //***
-    
     /**
      * Adds a {@link LegacySpecies} to this Mixture.
      * If the Molecule is already in the Mixture, its concentration is increased by the given amount.
@@ -234,22 +219,14 @@ public class LegacyMixture extends ReadOnlyMixture {
     @Override
     public LegacyMixture addMolecule(LegacySpecies molecule, float concentration) {
 
-        if (molecule == null) {
-            return this; 
-        }
-        
-        if (concentration <= 0f) {
-
-            return this;
-        }
-
-        if (getConcentrationOf(molecule) > 0f) {
+        if (getConcentrationOf(molecule) > 0f) { // If we already have this Molecule
             changeConcentrationOf(molecule, concentration, true);
             updateName();
             updateColor();
             return this;
         };
 
+        // If we're not adding a pre-existing Molecule
         internalAddMolecule(molecule, concentration, true);
         equilibrium = false;
         return this;
@@ -426,242 +403,6 @@ public class LegacyMixture extends ReadOnlyMixture {
             updateColor();
         };
     };
-    
-    /**
-     * This should be in the DestroyBlocksConfigs.java
-     public final ConfigInt maxReactionsPerTick = i(3, 1, 20, "maxReactionsPerTick", "[1-20]", "Maximum number of reactions processed per tick to balance performance and simulation accuracy.", "Lower values reduce lag but may delay equilibrium.");
-     public final ConfigBool processFastestReactionsFirst = b(true, "processFastestReactionsFirst", "When true, processes fastest reactions first. When false, processes slowest first.");
-     public final ConfigInt priorityGroups = i(3, 1, 5, "priorityGroups", "[1-5]", "Number of priority groups for reaction processing. Higher values favor faster reactions more.", "Lower values provide more balanced processing across all reactions.");
-     */
-
-    /*private int nextReactionStartIndex = 0;
-
-    public void reactForTick(ReactionContext context, int cycles) {
-    // Obtener configuración
-    final boolean useLegacyAlgorithm = DestroyAllConfigs.SERVER.blocks.useLegacyReactionAlgorithm.get();
-    
-        if (useLegacyAlgorithm) {
-            reactForTickLegacy(context, cycles);
-        } else {
-            reactForTickPriority(context, cycles);
-        }
-    }
-
-    private void reactForTickLegacy(ReactionContext context, int cycles) {
-        boolean shouldUpdateDisplay = true;
-
-        for (int cycle = 0; cycle < cycles; cycle++) {
-            if (equilibrium) {
-                shouldUpdateDisplay = false;
-                break; 
-            };
-
-            equilibrium = true;
-            boolean shouldRefreshPossibleReactions = false;
-            Map<LegacySpecies, Float> oldContents = new HashMap<>(contents);
-
-            Map<LegacyReaction, Float> reactionRates = new HashMap<>();
-            List<LegacyReaction> orderedReactions = new ArrayList<>();
-
-            orderEachReaction: for (LegacyReaction possibleReaction : possibleReactions) {
-                if (possibleReaction.consumesItem()) continue orderEachReaction;
-
-                for (IItemReactant itemReactant : possibleReaction.getItemReactants()) {
-                    boolean validStackFound = false;
-                    checkAllItems: for (ItemStack stack : context.availableItemStacks) {
-                        if (itemReactant.isItemValid(stack)) {
-                            validStackFound = true;
-                            break checkAllItems;
-                        };
-                    };
-                    if (!validStackFound) continue orderEachReaction;
-                };
-
-                reactionRates.put(possibleReaction, calculateReactionRate(possibleReaction, context) / cycles);
-                orderedReactions.add(possibleReaction);
-            };
-
-            Collections.sort(orderedReactions, (r1, r2) -> reactionRates.get(r1).compareTo(reactionRates.get(r2)));
-
-            doEachReaction: for (LegacyReaction reaction : orderedReactions) {
-                Float molesOfReaction = reactionRates.get(reaction);
-
-                for (LegacySpecies reactant : reaction.getReactants()) {
-                    int reactantMolarRatio = reaction.getReactantMolarRatio(reactant);
-                    float reactantConcentration = getConcentrationOf(reactant);
-                    if (reactantConcentration < reactantMolarRatio * molesOfReaction) {
-                        molesOfReaction = reactantConcentration / (float) reactantMolarRatio;
-                    };
-                };
-
-                if (molesOfReaction <= 0f) continue doEachReaction;
-
-                shouldRefreshPossibleReactions |= doReaction(reaction, molesOfReaction);
-            };
-
-            for (LegacySpecies molecule : oldContents.keySet()) {
-                if (!areVeryClose(oldContents.get(molecule), getConcentrationOf(molecule))) {
-                    equilibrium = false;
-                };
-            };
-
-            if (shouldRefreshPossibleReactions) {
-                refreshPossibleReactions();
-            };
-        };
-
-        // Purge removed Molecules
-        boolean shouldUpdateReactions = false;
-        Iterator<Entry<LegacySpecies, Integer>> iterator = moleculesToRemove.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Entry<LegacySpecies, Integer> entry = iterator.next();
-            entry.setValue(entry.getValue() - 1);
-            if (entry.getValue() <= 0) {
-                removeMolecule(entry.getKey());
-                iterator.remove();  
-                shouldUpdateReactions = true;
-            };
-        };
-        if (shouldUpdateReactions) refreshPossibleReactions();
-        
-        if (shouldUpdateDisplay) {
-            updateName();
-            updateColor();
-        };
-    }
-
-    // Nueva implementación con sistema de prioridades
-    private void reactForTickPriority(ReactionContext context, int cycles) {
-        boolean shouldUpdateDisplay = true;
-        final int MAX_REACTIONS_PER_CYCLE = DestroyAllConfigs.SERVER.blocks.maxReactionsPerTick.get();
-        final int PRIORITY_GROUPS = DestroyAllConfigs.SERVER.blocks.priorityGroups.get();
-
-        for (int cycle = 0; cycle < cycles; cycle++) {
-            if (equilibrium) {
-                shouldUpdateDisplay = false;
-                break;
-            };
-
-            boolean shouldRefreshPossibleReactions = false;
-            Map<LegacySpecies, Float> oldContents = new HashMap<>(contents);
-
-            int reactionMapCapacity = (int) Math.ceil(possibleReactions.size() / 0.75f) + 1;
-            Map<LegacyReaction, Float> reactionRates = new HashMap<>(reactionMapCapacity);
-            List<LegacyReaction> validReactions = new ArrayList<>(
-                    Math.min(possibleReactions.size(), MAX_REACTIONS_PER_CYCLE * 2));
-
-            for (LegacyReaction possibleReaction : possibleReactions) {
-                if (possibleReaction.consumesItem()) continue;
-
-                boolean allItemsValid = true;
-                ITEM_LOOP:
-                for (IItemReactant itemReactant : possibleReaction.getItemReactants()) {
-                    for (ItemStack stack : context.availableItemStacks) {
-                        if (itemReactant.isItemValid(stack)) {
-                            continue ITEM_LOOP;
-                        };
-                    };
-                    allItemsValid = false;
-                    break;
-                };
-
-                if (!allItemsValid) continue;
-
-                reactionRates.put(possibleReaction, calculateReactionRate(possibleReaction, context));
-                validReactions.add(possibleReaction);
-            };
-
-            if (validReactions.isEmpty()) {
-                equilibrium = true;
-                break;
-            };
-
-            if (DestroyAllConfigs.SERVER.blocks.processFastestReactionsFirst.get()) {
-                validReactions.sort((r1, r2) ->
-                        Float.compare(reactionRates.get(r2), reactionRates.get(r1)));
-            } else {
-                validReactions.sort((r1, r2) ->
-                        Float.compare(reactionRates.get(r1), reactionRates.get(r2)));
-            }
-
-            int reactionsToProcess = Math.min(MAX_REACTIONS_PER_CYCLE, validReactions.size());
-            List<LegacyReaction> orderedReactions = new ArrayList<>(reactionsToProcess);
-
-            if (validReactions.size() <= PRIORITY_GROUPS || validReactions.size() <= 3) {
-                for (int i = 0; i < reactionsToProcess; i++) {
-                    int index = (nextReactionStartIndex + i) % validReactions.size();
-                    orderedReactions.add(validReactions.get(index));
-                }
-                nextReactionStartIndex = (nextReactionStartIndex + reactionsToProcess) % validReactions.size();
-            } else {
-                int groupSize = validReactions.size() / PRIORITY_GROUPS;
-                int remaining = validReactions.size() % PRIORITY_GROUPS;
-                int step = Math.max(1, groupSize / 2);
-
-                for (int g = 0; g < PRIORITY_GROUPS && orderedReactions.size() < reactionsToProcess; g++) {
-                    int startIdx = g * groupSize + Math.min(g, remaining);
-                    int endIdx = startIdx + groupSize + (g < remaining ? 1 : 0);
-
-                    int reactionsFromGroup = Math.min(
-                            (reactionsToProcess - orderedReactions.size()) / (PRIORITY_GROUPS - g),
-                            endIdx - startIdx
-                    );
-
-                    for (int i = 0; i < reactionsFromGroup; i++) {
-                        int index = startIdx + (nextReactionStartIndex + i * step) % (endIdx - startIdx);
-                        orderedReactions.add(validReactions.get(index));
-                    }
-                }
-                nextReactionStartIndex = (nextReactionStartIndex + step) % groupSize;
-            }
-
-            for (LegacyReaction reaction : orderedReactions) {
-                Float molesOfReaction = reactionRates.get(reaction) / cycles;
-
-                for (LegacySpecies reactant : reaction.getReactants()) {
-                    int ratio = reaction.getReactantMolarRatio(reactant);
-                    float concentration = getConcentrationOf(reactant);
-                    if (concentration < ratio * molesOfReaction) {
-                        molesOfReaction = concentration / (float) ratio;
-                    };
-                };
-
-                if (molesOfReaction > 0f) {
-                    shouldRefreshPossibleReactions |= doReaction(reaction, molesOfReaction);
-                };
-            };
-
-            equilibrium = true;
-            for (var entry : oldContents.entrySet()) {
-                if (!areVeryClose(entry.getValue(), getConcentrationOf(entry.getKey()))) {
-                    equilibrium = false;
-                    break;
-                };
-            };
-
-            if (shouldRefreshPossibleReactions) {
-                refreshPossibleReactions();
-            };
-        };
-
-        boolean shouldUpdateReactions = false;
-        Iterator<Entry<LegacySpecies, Integer>> iterator = moleculesToRemove.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Entry<LegacySpecies, Integer> entry = iterator.next();
-            entry.setValue(entry.getValue() - 1);
-            if (entry.getValue() <= 0) {
-                removeMolecule(entry.getKey());
-                iterator.remove();
-                shouldUpdateReactions = true;
-            };
-        };
-        if (shouldUpdateReactions) refreshPossibleReactions();
-
-        if (shouldUpdateDisplay) {
-            updateName();
-            updateColor();
-        };
-    }*/
 
     /**
      * Add or take heat from this Mixture. This will boil/condense Molecules and change the temperature.
@@ -1184,7 +925,8 @@ public class LegacyMixture extends ReadOnlyMixture {
      * @param reaction
      */
     private float calculateReactionRate(LegacyReaction reaction, ReactionContext context) {
-        float rate = reaction.getRateConstant(temperature) / (float) TICKS_PER_SECOND;
+        //float rate = reaction.getRateConstant(temperature) / (float) TICKS_PER_SECOND;
+        float rate = (float) (reaction.getRateConstant(temperature)* DestroyAllConfigs.SERVER.blocks.reactionTimeScale.get() / (float) TICKS_PER_SECOND);
         for (LegacySpecies molecule : reaction.getOrders().keySet()) {
             rate *= (float)Math.pow(getConcentrationOf(molecule), reaction.getOrders().get(molecule));
         };
